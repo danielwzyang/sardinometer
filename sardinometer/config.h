@@ -10,3 +10,6 @@
 
 #define FLOORS 11
 #define UNDEFINED_FLOOR 0
+
+#define WIFI_SSID "cooper"
+#define WIFI_PASSWORD "coopercu"

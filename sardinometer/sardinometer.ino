@@ -2,6 +2,7 @@
 #include <Adafruit_BMP5xx.h>
 #include <SparkFun_VL53L5CX_Library.h>
 #include <config.h>
+#include <WiFi.h>
 
 Adafruit_BMP5xx barometer;
 
@@ -17,6 +18,15 @@ int floor_numbers[FLOORS] = {-2, -1, 1, 2, 3, 4, 5, 6, 7, 8, 9};
 void setup() {
   Serial.begin(115200);
   Wire.begin(SDA_PIN, SCL_PIN);
+
+  WiFi.mode(WIFI_STA);
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(500);
+    Serial.print(".");
+  }
+  Serial.println("\nConnected to WiFi");
 
   Serial.println("Initializing ToF (up to 10s)");
   if (!tof.begin()) {
