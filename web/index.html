@@ -4,72 +4,205 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>sardinometer</title>
-    
-    <style>
-        :root {
-            --bg-color: #99b8ff;     
-            --elevator-color: #cad4ed;
-        }
-
-        body {
-            background-color: var(--bg-color);    
-            padding: 10px;
-        }
-
-        main {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            font-family: "Arial", system-ui;
-        }
-
-        .elevator {
-            width: 350px; 
-            height: 500px;
-            background-color: var(--elevator-color);
-            border-radius: 10px;
-        }
-    </style>
+    <link rel="icon" href="images/hat.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700&family=Unbounded:wght@700;800&display=swap">
+    <link rel="stylesheet" href="index.css">
 </head>
 
-<body>
+<body data-fresh="waiting">
+    <div class="banner" id="banner" hidden></div>
+
     <main>
-        <h1>sardinometer</h1>
-        <div class="elevator">
-            <p class="floor"></p>
-            <p class="congestion"></p>
-            <p class="direction"></p>
-        </div>
+        <header>
+            <h1>sardinometer</h1>
+            <p class="sub">41 cooper square local elevator status</p>
+        </header>
+
+        <section class="card hero">
+            <div class="meta">
+                <span class="status"><span class="dot"></span><span id="chip">connecting…</span></span>
+                <span class="updated" id="updated">waiting for sir dean…</span>
+            </div>
+
+            <div class="floor-row">
+                <p class="big" id="floor">–</p>
+                <p class="dir" id="direction">waiting</p>
+            </div>
+
+            <ol class="shaft" id="shaft"></ol>
+        </section>
+
+        <section class="card">
+            <div class="meta">
+                <div>
+                    <p class="label">congestion</p>
+                    <p class="verdict" id="level">waiting…</p>
+                </div>
+                <p class="percent"><span id="percent">–</span><small>%</small></p>
+            </div>
+
+            <div class="tin" id="tin">
+                <img src="images/tin.svg" alt="">
+                <div class="fishes" id="fishes"></div>
+            </div>
+
+            <details class="legend-box">
+                <summary>% info</summary>
+                <ul id="level-list"></ul>
+                <p>based on how many of sir dean’s 64 floor zones detect something over 3 ft tall.</p>
+            </details>
+        </section>
+
+        <section class="card">
+            <div class="meta">
+                <h2>floor map</h2>
+                <span class="updated"><strong id="zones">–</strong> / 64 zones</span>
+            </div>
+
+            <div class="cabin">
+                <span class="door front">front door</span>
+                <span class="door side">side door</span>
+                <div class="grid" id="grid"></div>
+            </div>
+
+            <p class="caption">
+                top-down view based on tof data. orange = occupied, gray = clear. 
+                no identifiable features are recorded and nothing is saved.
+            </p>
+        </section>
+
+        <section class="card about">
+            <h2>about sir dean</h2>
+            <p>the main stairs have been closed for months and the elevators take forever. sir dean lets you check if it’s worth waiting or to take the stairs.</p>
+
+            <div class="specs">
+                <div class="spec">
+                    <strong>light</strong>
+                    <p>infrared tof sensor splits the floor into 64 zones (&gt;3 ft = taken).</p>
+                </div>
+                <div class="spec">
+                    <strong>pressure</strong>
+                    <p>barometer tracks air pressure to detect floor and direction.</p>
+                </div>
+                <div class="spec">
+                    <strong>wi-fi</strong>
+                    <p>updates every so often whenever the doors are open.</p>
+                </div>
+                <div class="spec">
+                    <strong>brain</strong>
+                    <p>battery-powered esp32 on the ceiling controls all the sensors.</p>
+                </div>
+            </div>
+        </section>
+
+        <footer>
+            <strong>made by el cinco from eid 101d</strong>
+            <p>Alesia Canales</p>
+            <p>Mazdak Mehr</p>
+            <p>Nathuli Weinman</p>
+            <p>Daniel Yang</p>
+            <p>Jude Yang</p>
+            <p class="disclaimer">this website was made with the assistance of ai.</p>
+        </footer>
     </main>
 
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script>
-        function str_direction(d) {
-            switch (d) {
-                case 0:
-                    return "still"
-                case 1:
-                    return "up"
-                case -1:
-                    return "down"
-                default:
-                    return "error"
+        const SUPABASE_URL = "https://fmafdmexgjiitxppgzbb.supabase.co"
+        const SUPABASE_ANON_KEY = "sb_publishable_MuXIP646mifTTsx6_Yep9A_8X4vJUIc"
+
+        const FLOORS = [-2, -1, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+        const SARDINES = 16
+        const LEVELS = [
+            { below: 10, word: "empty", range: "< 10%" },
+            { below: 40, word: "room to spare", range: "10–39%" },
+            { below: 70, word: "getting cozy", range: "40–69%" },
+            { below: 101, word: "packed", range: "70%+" },
+        ]
+
+        const $ = (id) => document.getElementById(id)
+        const floorLabel = (f) => ({ [-2]: "LL2", [-1]: "LL1", 1: "G" }[f] ?? String(f))
+        const dirLabel = (d) => d === 1 ? "↑ going up" : d === -1 ? "↓ going down" : "– stopped"
+
+        let lastTime = null
+
+        $("shaft").innerHTML = FLOORS.map((f) => `<li>${floorLabel(f)}</li>`).join("")
+        $("fishes").innerHTML = Array.from({ length: SARDINES }, (_, i) =>
+            `<div class="fish" style="--tilt:${((Math.sin(i * 12.99) * 43758.5) % 1).toFixed(2)}"><img src="images/sardine.svg" alt=""></div>`
+        ).join("")
+        $("level-list").innerHTML = LEVELS.map(({ word, range }) => `<li><span>${word}</span><span>${range}</span></li>`).join("")
+        $("grid").innerHTML = '<div class="cell"></div>'.repeat(64)
+
+        function render(data) {
+            const time = Date.parse(data.updated_at) || Date.now()
+            if (lastTime && time < lastTime) return
+
+            const idx = FLOORS.indexOf(data.floor)
+            $("floor").textContent = idx < 0 ? "?" : floorLabel(data.floor)
+            $("direction").textContent = dirLabel(data.direction)
+            ;[...$("shaft").children].forEach((li, i) => li.classList.toggle("here", i === idx))
+
+            const pct = Math.max(0, Math.min(100, Math.round(data.congestion) || 0))
+            const level = LEVELS.find((l) => pct < l.below)
+            const fishCount = Math.round((pct / 100) * SARDINES)
+
+            $("percent").textContent = pct
+            $("level").textContent = level.word
+            $("tin").style.setProperty("--pack", pct / 100)
+            ;[...$("fishes").children].forEach((f, i) => f.classList.toggle("on", i < fishCount))
+            ;[...$("level-list").children].forEach((li, i) => li.classList.toggle("now", LEVELS[i] === level))
+
+            let filled = 0
+            ;[...$("grid").children].forEach((c, i) => {
+                const on = data.grid?.[i] === true
+                if (on) filled++
+                c.classList.toggle("on", on)
+            })
+            $("zones").textContent = filled
+
+            lastTime = time
+            updateFreshness()
+        }
+
+        function timeAgo(ms) {
+            const s = Math.floor(ms / 1000)
+            if (s < 5) return "just now"
+            if (s < 60) return `${s}s ago`
+            const m = Math.floor(s / 60)
+            if (m < 60) return `${m}m ago`
+            const h = Math.floor(m / 60)
+            return h < 24 ? `${h}h ago` : `${Math.floor(h / 24)}d ago`
+        }
+
+        function updateFreshness() {
+            if (!lastTime) return
+            const age = Date.now() - lastTime
+            const ago = timeAgo(age)
+            const state = age < 60_000 ? "live" : age < 300_000 ? "stale" : "offline"
+
+            document.body.dataset.fresh = state
+            $("chip").textContent = state === "stale" ? "quiet" : state
+            $("updated").textContent = ago
+
+            const banner = $("banner")
+            banner.hidden = state === "live"
+            if (!banner.hidden) {
+                banner.textContent = state === "offline"
+                    ? `sir dean is offline (last seen ${ago}). readings are out of date.`
+                    : `sir dean is quiet (last update ${ago})—doors are likely closed.`
             }
         }
 
-        function render_elevator(data) {
-            const [floor, congestion, direction] = document.querySelector(".elevator").children
+        setInterval(updateFreshness, 1000)
 
-            floor.textContent = data.floor
-            congestion.textContent = data.congestion
-            direction.textContent = str_direction(data.direction)
-        }
+        const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+        const load = () => db.from("elevator_status").select("*").eq("id", 1).single().then(({ data }) => data && render(data))
 
-        render_elevator({
-            floor: 1,
-            congestion: 0.5,
-            direction: 1,
-        })
+        load()
+        document.addEventListener("visibilitychange", () => !document.hidden && load())
+        db.channel("elevator")
+            .on("postgres_changes", { event: "UPDATE", schema: "public", table: "elevator_status", filter: "id=eq.1" }, ({ new: row }) => render(row))
+            .subscribe()
     </script>
 </body>
 </html>
-

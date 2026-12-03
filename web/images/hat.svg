@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <!-- favicon: sir dean's top hat -->
+  <rect x="2" y="23" width="28" height="5" rx="2.5" fill="#0e2433"/>
+  <path d="M7 24V6.5C7 5 8 4 9.5 4h13C24 4 25 5 25 6.5V24z" fill="#0e2433"/>
+  <rect x="7" y="16.5" width="18" height="4.5" fill="#ffa94d"/>
+</svg>
