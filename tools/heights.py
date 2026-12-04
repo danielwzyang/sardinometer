@@ -22,6 +22,8 @@ for line in open(log):
 
 print("non-zero direction count:", sum(d != 0 for d in dirs))
 
+plt.rcParams["lines.linewidth"] = 0.5
+
 fig, axs = plt.subplots(3, 1, sharex=True)
 
 axs[0].plot(p, label="pressure")
