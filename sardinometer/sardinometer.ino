@@ -19,6 +19,8 @@ float history[HISTORY_SIZE] = {0}; // ring buffer
 unsigned int sample_index = 0;
 unsigned int samples_taken = 0;
 
+int direction = 0;
+
 unsigned long prev_millis_bmp = 0;
 unsigned long prev_millis_tof = 0;
 
@@ -125,7 +127,6 @@ void loop() {
     Serial.printf("height above LL2 = %.2f meters\n", height);
     int floor = getFloorIndex(height);
     Serial.printf("floor = %d\n", floor_numbers[floor]);
-    int direction = 0;
 
     if (samples_taken == HISTORY_SIZE) {
       float min_pressure = 5000; // arbitrary big number
@@ -145,6 +146,16 @@ void loop() {
         float mean_height = heights[base_floor_index] + getRelativeHeight(mean_pressure);
         base_floor_index = getFloorIndex(mean_height);
         base_pressure = mean_pressure;    
+        direction = 0;
+      } else {
+        // moving, find direction
+        // look at sample from before
+        int newest = (int) sample_index - 1;
+        int before = (newest - DIRECTION_SAMPLES + HISTORY_SIZE) % HISTORY_SIZE;
+
+        float pressure_change = pressure - history[before];
+        if (pressure_change < -DIRECTION_THRES) direction = 1; // pressure dropping (up)
+        else if (pressure_change > DIRECTION_THRES) direction = -1; // pressure increasing (down)
       }
     }
   }

@@ -13,7 +13,12 @@
 
 #define HISTORY_MS 3000 // last 3 seconds
 #define HISTORY_SIZE (HISTORY_MS / BMP_MS)
-#define STATIONARY_THRES 0.035 // experimental max change in pressure when sir dean is still (hPa)
+
+// thresholds picked based on testing
+#define STATIONARY_THRES 0.035 // max change in pressure over 3s when sir dean is still (hPa)
+#define DIRECTION_THRES 0.02 // min change in pressure over 1s to find sir dean's moving direction (hPa)
+#define DIRECTION_MS 1000
+#define DIRECTION_SAMPLES (DIRECTION_MS / BMP_MS)
 
 #define WIFI_SSID "cooper"
 #define WIFI_PASSWORD "coopercu"
