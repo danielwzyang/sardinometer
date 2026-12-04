@@ -62,7 +62,14 @@ void setup() {
   // average 8 consecutive samples to reduce noise
   barometer.setPressureOversampling(BMP5XX_OVERSAMPLING_8X);
 
-  Serial.println("Calibrating barometer (2s)");
+  Serial.println("Calibrating barometer (3s)");
+  // flush faulty readings (usually the first few)
+  for (int i = 0; i < 10; i++) {
+    barometer.readPressure();
+    delay(50);
+  }
+
+  // get average for base pressure
   float sum = 0;
   int n = 2000 / BMP_MS;
   for (int i = 0; i < n; i++) {
@@ -70,6 +77,7 @@ void setup() {
     delay(BMP_MS);
   }
   base_pressure = sum / n;
+  Serial.printf("Starting base pressure: %.2f hPa\n", base_pressure);
 
   prev_millis_bmp = millis();
   prev_millis_tof = millis();
@@ -115,18 +123,10 @@ void printTOFData() {
 
 void loop() {
   unsigned long cur_millis = millis();
-
   if (cur_millis - prev_millis_bmp >= BMP_MS) {
-    prev_millis_bmp += BMP_MS;
     float pressure = barometer.readPressure();
+    prev_millis_bmp += BMP_MS;
     add_sample(pressure);
-    Serial.printf("pressure = %.2f hPa\n", pressure);
-    float relative_height = getRelativeHeight(pressure);
-    Serial.printf("relative height = %.2f meters\n", relative_height);
-    float height = relative_height + heights[base_floor_index];
-    Serial.printf("height above LL2 = %.2f meters\n", height);
-    int floor = getFloorIndex(height);
-    Serial.printf("floor = %d\n", floor_numbers[floor]);
 
     if (samples_taken == HISTORY_SIZE) {
       float min_pressure = 5000; // arbitrary big number
@@ -158,6 +158,16 @@ void loop() {
         else if (pressure_change > DIRECTION_THRES) direction = -1; // pressure increasing (down)
       }
     }
+
+    Serial.printf("pressure = %.2f hPa\n", pressure);
+    Serial.printf("base pressure = %.2f hPa\n", base_pressure);
+    float relative_height = getRelativeHeight(pressure);
+    Serial.printf("relative height = %.2f meters\n", relative_height);
+    float height = relative_height + heights[base_floor_index];
+    Serial.printf("height above LL2 = %.2f meters\n", height);
+    int floor = getFloorIndex(height);
+    Serial.printf("floor = %d\n", floor_numbers[floor]);
+    Serial.printf("direction = %d\n", direction);
   }
 
   if (cur_millis - prev_millis_tof >= TOF_MS && getTOFData()) {
