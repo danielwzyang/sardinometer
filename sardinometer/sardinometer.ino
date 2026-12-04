@@ -4,29 +4,39 @@
 #include <config.h>
 #include <WiFi.h>
 
-Adafruit_BMP5xx barometer;
-
 SparkFun_VL53L5CX tof;
 VL53L5CX_ResultsData tofData;
 
-unsigned long prev_millis_bmp = 0;
-unsigned long prev_millis_tof = 0;
+Adafruit_BMP5xx barometer;
 
 float heights[FLOORS] = {0.00, 4.10, 8.87, 12.54, 15.44, 19.92, 24.32, 28.66, 32.48, 36.57, 41.00};
 int floor_numbers[FLOORS] = {-2, -1, 1, 2, 3, 4, 5, 6, 7, 8, 9};
+
+int base_floor_index = 3; // esp starts up on second floor
+float base_pressure = 0;
+
+float history[HISTORY_SIZE] = {0}; // ring buffer
+unsigned int sample_index = 0;
+unsigned int samples_taken = 0;
+
+unsigned long prev_millis_bmp = 0;
+unsigned long prev_millis_tof = 0;
 
 void setup() {
   Serial.begin(115200);
   Wire.begin(SDA_PIN, SCL_PIN);
 
+  /*
   WiFi.mode(WIFI_STA);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
 
+  Serial.print("\nConnecting to Wifi");
   while (WiFi.status() != WL_CONNECTED) {
     delay(500);
     Serial.print(".");
   }
   Serial.println("\nConnected to WiFi");
+  */
 
   Serial.println("Initializing ToF (up to 10s)");
   if (!tof.begin()) {
@@ -50,25 +60,38 @@ void setup() {
   // average 8 consecutive samples to reduce noise
   barometer.setPressureOversampling(BMP5XX_OVERSAMPLING_8X);
 
+  Serial.println("Calibrating barometer (2s)");
+  float sum = 0;
+  int n = 2000 / BMP_MS;
+  for (int i = 0; i < n; i++) {
+    sum += barometer.readPressure();
+    delay(BMP_MS);
+  }
+  base_pressure = sum / n;
+
   prev_millis_bmp = millis();
   prev_millis_tof = millis();
 }
 
-float getAltitude() {
-  barometer.performReading();
-  static float base_pressure = barometer.pressure;
-  return barometer.readAltitude(base_pressure);
+void add_sample(float pressure) {
+  history[sample_index] = pressure;
+  sample_index = (sample_index + 1) % HISTORY_SIZE;
+  if (samples_taken < HISTORY_SIZE) samples_taken++;
 }
 
-int getFloor(float altitude) {
+float getRelativeHeight(float pressure) {
+  return 44330.0 * (1.0 - pow(pressure / base_pressure, 0.1903));
+}
+
+int getFloorIndex(float height) {
   float min_dist = 1000; // arbitrary big number
   int floor = UNDEFINED_FLOOR;
 
   for (int i = 0; i < FLOORS; i++) {
-    float dist = fabs(heights[i] - altitude);
+    float dist = fabs(heights[i] - height);
     if (dist < min_dist) {
       min_dist = dist;
-      floor = floor_numbers[i];
+      floor = i;
     }
   }
 
@@ -93,10 +116,37 @@ void loop() {
 
   if (cur_millis - prev_millis_bmp >= BMP_MS) {
     prev_millis_bmp += BMP_MS;
-    float altitude = getAltitude();
-    Serial.printf("altitude = %.2f meters\n", altitude);
-    int floor = getFloor(altitude);
-    Serial.printf("floor = %d\n", floor);
+    float pressure = barometer.readPressure();
+    add_sample(pressure);
+    Serial.printf("pressure = %.2f hPa\n", pressure);
+    float relative_height = getRelativeHeight(pressure);
+    Serial.printf("relative height = %.2f meters\n", relative_height);
+    float height = relative_height + heights[base_floor_index];
+    Serial.printf("height above LL2 = %.2f meters\n", height);
+    int floor = getFloorIndex(height);
+    Serial.printf("floor = %d\n", floor_numbers[floor]);
+    int direction = 0;
+
+    if (samples_taken == HISTORY_SIZE) {
+      float min_pressure = 5000; // arbitrary big number
+      float max_pressure = -5000;
+      float mean_pressure = 0;
+
+      for (int i = 0; i < HISTORY_SIZE; i++) {
+        min_pressure = min(min_pressure, history[i]);
+        max_pressure = max(max_pressure, history[i]);
+        mean_pressure += history[i];
+      }
+
+      mean_pressure /= HISTORY_SIZE;
+
+      if (max_pressure - min_pressure < STATIONARY_THRES) {
+        // not moving, set base pressure
+        float mean_height = heights[base_floor_index] + getRelativeHeight(mean_pressure);
+        base_floor_index = getFloorIndex(mean_height);
+        base_pressure = mean_pressure;    
+      }
+    }
   }
 
   if (cur_millis - prev_millis_tof >= TOF_MS && getTOFData()) {

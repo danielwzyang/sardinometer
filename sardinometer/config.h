@@ -11,5 +11,9 @@
 #define FLOORS 11
 #define UNDEFINED_FLOOR 0
 
+#define HISTORY_MS 3000 // last 3 seconds
+#define HISTORY_SIZE (HISTORY_MS / BMP_MS)
+#define STATIONARY_THRES 0.035 // experimental max change in pressure when sir dean is still (hPa)
+
 #define WIFI_SSID "cooper"
 #define WIFI_PASSWORD "coopercu"
