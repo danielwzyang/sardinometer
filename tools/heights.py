@@ -26,10 +26,21 @@ plt.rcParams["lines.linewidth"] = 0.5
 
 fig, axs = plt.subplots(3, 1, sharex=True)
 
+axs[0].invert_yaxis()
 axs[0].plot(p, label="pressure")
 axs[0].plot(base, label="base pressure")
 axs[0].set_ylabel("hPa")
 axs[0].legend()
+
+base_pressure = p[0]
+haxis = axs[0].secondary_yaxis(
+    "right",
+    functions=(
+        lambda pressure: 44330 * (1 - (pressure / base_pressure) ** 0.1903), # forward function
+        lambda height: base_pressure * (1 - height / 44330) ** 5.255, # inverse function
+    ),
+)
+haxis.set_ylabel("height drift (m)")
 
 axs[1].plot(h, label="height above LL2")
 axs[1].set_ylabel("meters")
