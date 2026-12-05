@@ -52,6 +52,9 @@
                 <div class="fishes" id="fishes"></div>
             </div>
 
+            <div class="gauge" id="gauge"></div>
+            <p class="gauge-ends" aria-hidden="true"><span>empty</span><span>packed</span></p>
+
             <details class="legend-box">
                 <summary>% info</summary>
                 <ul id="level-list"></ul>
@@ -83,31 +86,35 @@
 
             <div class="specs">
                 <div class="spec">
+                    <strong>brain</strong>
+                    <p>an esp32 on the ceiling controls all the sensors. it's powered by the portable battery on the side of the elevator.</p>
+                </div>
+                <div class="spec">
                     <strong>light</strong>
-                    <p>infrared tof sensor splits the floor into 64 zones (&gt;3 ft = taken).</p>
+                    <p>a infrared tof sensor measures the distance to the floor in 64 zones. anything in a zone that's above 3 feet tall will be marked as occupied.</p>
                 </div>
                 <div class="spec">
                     <strong>pressure</strong>
-                    <p>barometer tracks air pressure to detect floor and direction.</p>
+                    <p>a barometer tracks air pressure to detect floor and direction. the algorithm accounts for weather drift by adjusting its base pressure when stationary.</p>
                 </div>
                 <div class="spec">
                     <strong>wi-fi</strong>
-                    <p>updates every so often whenever the doors are open.</p>
-                </div>
-                <div class="spec">
-                    <strong>brain</strong>
-                    <p>battery-powered esp32 on the ceiling controls all the sensors.</p>
+                    <p>an update is sent to the database every couple seconds whenever there's connection. the esp is on the network's mac-allow list to avoid the login portal.</p>
                 </div>
             </div>
         </section>
 
         <footer>
             <strong>made by el cinco from eid 101d</strong>
-            <p>Alesia Canales</p>
-            <p>Mazdak Mehr</p>
-            <p>Nathuli Weinman</p>
-            <p>Daniel Yang</p>
-            <p>Jude Yang</p>
+            <div class="names">
+                <p>Alesia Canales</p>
+                <p>Mazdak Mehr</p>
+                <p>Nathuli Weinman</p>
+            </div>
+            <div class="names">
+                <p>Daniel Yang</p>
+                <p>Jude Yang</p>
+            </div>
             <p class="disclaimer">this website was made with the assistance of ai.</p>
         </footer>
     </main>
@@ -161,6 +168,7 @@
             $("percent").textContent = pct
             $("level").textContent = level.word
             $("tin").style.setProperty("--pack", pct / 100)
+            $("gauge").style.setProperty("--pct", `${pct}%`)
             ;[...$("fishes").children].forEach((f, i) => f.classList.toggle("on", i < fishCount))
             ;[...$("level-list").children].forEach((li, i) => li.classList.toggle("now", LEVELS[i] === level))
 
