@@ -21,3 +21,5 @@ vis:
 floors:
 	python3 tools/floors.py
 
+heights:
+	python3 tools/heights.py
