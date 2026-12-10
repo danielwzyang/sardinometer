@@ -1,8 +1,15 @@
 #include <Wire.h>
+#include <WiFi.h>
+#include <WiFiClientSecure.h>
+#include <HTTPClient.h>
+
 #include <Adafruit_BMP5xx.h>
 #include <SparkFun_VL53L5CX_Library.h>
+#include <ArduinoJson.h>
+
 #include <config.h>
-#include <WiFi.h>
+#include <secrets.h>
+
 
 SparkFun_VL53L5CX tof;
 VL53L5CX_ResultsData tofData;
@@ -19,16 +26,18 @@ float history[HISTORY_SIZE] = {0}; // ring buffer
 unsigned int sample_index = 0;
 unsigned int samples_taken = 0;
 
+int floor_index = UNDEFINED_FLOOR_INDEX;
 int direction = 0;
+bool grid[64] = {0};
 
 unsigned long prev_millis_bmp = 0;
 unsigned long prev_millis_tof = 0;
+unsigned long prev_millis_sb = 0;
 
 void setup() {
   Serial.begin(115200);
   Wire.begin(SDA_PIN, SCL_PIN);
 
-  /*
   WiFi.mode(WIFI_STA);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
 
@@ -38,7 +47,6 @@ void setup() {
     Serial.print(".");
   }
   Serial.println("\nConnected to WiFi");
-  */
 
   Serial.println("Initializing ToF (up to 10s)");
   if (!tof.begin()) {
@@ -81,6 +89,7 @@ void setup() {
 
   prev_millis_bmp = millis();
   prev_millis_tof = millis();
+  prev_millis_sb = millis();
 }
 
 void add_sample(float pressure) {
@@ -95,21 +104,34 @@ float getRelativeHeight(float pressure) {
 
 int getFloorIndex(float height) {
   float min_dist = 1000; // arbitrary big number
-  int floor = UNDEFINED_FLOOR;
+  int best_floor = UNDEFINED_FLOOR_INDEX;
 
   for (int i = 0; i < FLOORS; i++) {
     float dist = fabs(heights[i] - height);
     if (dist < min_dist) {
       min_dist = dist;
-      floor = i;
+      best_floor = i;
     }
   }
 
-  return floor;
+  return best_floor;
+}
+
+int getDisplayFloor() {
+  return (floor_index != UNDEFINED_FLOOR_INDEX) ? floor_numbers[floor_index] : UNDEFINED_FLOOR;
 }
 
 bool getTOFData() {
-  return tof.isDataReady() && tof.getRangingData(&tofData);
+  if (tof.isDataReady()) {
+    tof.getRangingData(&tofData);
+
+    for (int i = 0; i < TOF_RES; i++)
+      grid[i] = tofData.distance_mm[i] < MAX_DISTANCE_MM;
+
+    return true;
+  }
+
+  return false;
 }
 
 void printTOFData() {
@@ -119,6 +141,58 @@ void printTOFData() {
     if (i != TOF_RES - 1) Serial.print(",");
   }
   Serial.println("]");
+}
+
+void updateSupabase() {
+  if (WiFi.status() != WL_CONNECTED) {
+    Serial.println("Not connected to WiFi, can't send PATCH");
+    return;
+  }
+
+  int congestion = 0; 
+  for (int i = 0; i < TOF_RES; i++) {
+    congestion += (int) grid[i];
+  }
+  
+  congestion = (congestion * 100) / TOF_RES;
+
+  JsonDocument payload;
+
+  payload["congestion"] = congestion;
+  payload["floor"] = getDisplayFloor();
+  payload["direction"] = direction;
+
+  JsonArray json_grid = payload["grid"].to<JsonArray>();
+  for (size_t i = 0; i < TOF_RES; i++)
+    json_grid.add(grid[i]);
+  
+  String body;
+  serializeJson(payload, body);
+  
+  WiFiClientSecure client;
+  client.setCACert(SUPABASE_ROOT_CA);
+
+  HTTPClient http;
+  
+  if (!http.begin(client, SUPABASE_URL)) {
+    Serial.println("HTTPClient begin() failed");
+    return;
+  }
+
+  http.addHeader("apikey", SUPABASE_SECRET_KEY);
+  http.addHeader("Content-Type", "application/json");
+  http.addHeader("Prefer", "return=minimal");
+
+  int code = http.PATCH(body);
+
+  if (code > 0) {
+    Serial.printf("PATCH code: %d\n", code);
+    Serial.println(http.getString());
+  } else {
+    Serial.printf("PATCH failed: %s\n", http.errorToString(code).c_str());
+  }
+  
+  http.end();
 }
 
 void loop() {
@@ -159,19 +233,26 @@ void loop() {
       }
     }
 
-    Serial.printf("pressure = %.2f hPa\n", pressure);
-    Serial.printf("base pressure = %.2f hPa\n", base_pressure);
     float relative_height = getRelativeHeight(pressure);
-    Serial.printf("relative height = %.2f meters\n", relative_height);
     float height = relative_height + heights[base_floor_index];
-    Serial.printf("height above LL2 = %.2f meters\n", height);
-    int floor = getFloorIndex(height);
-    Serial.printf("floor = %d\n", floor_numbers[floor]);
-    Serial.printf("direction = %d\n", direction);
+    floor_index = getFloorIndex(height);
+    if (VERBOSE) {
+      Serial.printf("pressure = %.2f hPa\n", pressure);
+      Serial.printf("base pressure = %.2f hPa\n", base_pressure);
+      Serial.printf("relative height = %.2f meters\n", relative_height);
+      Serial.printf("height above LL2 = %.2f meters\n", height);
+      Serial.printf("floor = %d\n", getDisplayFloor());
+      Serial.printf("direction = %d\n", direction);
+    }
   }
 
   if (cur_millis - prev_millis_tof >= TOF_MS && getTOFData()) {
     prev_millis_tof += TOF_MS;
-    printTOFData();
+    if (VERBOSE) printTOFData();
+  }
+
+  if (cur_millis - prev_millis_sb >= UPDATE_MS) {
+    prev_millis_sb = cur_millis;
+    updateSupabase();
   }
 }
