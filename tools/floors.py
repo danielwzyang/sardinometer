@@ -23,13 +23,15 @@ zero = floors[0]
 floors = [f - zero for f in floors]
 alt = [a - zero for a in alt]
 
-# LL1 missing in this sample
 print("{" + ", ".join(f"{f:.2f}" for f in floors) + "}")
 names = ["LL2", "LL1", "G", "2", "3", "4", "5", "6", "7", "8", "9"]
 for name, f in zip(names, floors):
     print(name, round(f, 2))
     plt.axhline(f, color="pink")
-    plt.text(0, f, name)
+    plt.text(len(alt) * 1.05, f, name, va="center")
 
 plt.plot(alt)
+plt.xlabel("sample")
+plt.ylabel("height above LL2 (m)")
+plt.savefig("floors.png", dpi=300)
 plt.show()
