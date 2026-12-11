@@ -30,7 +30,7 @@
 #define WIFI_SSID "cooper"
 #define WIFI_PASSWORD "coopercu"
 
-#define UPDATE_MS 2000 // update supabase every 2 seconds
+#define UPDATE_MS 1000 // update supabase every 1 seconds
 
 #define SUPABASE_URL "https://fmafdmexgjiitxppgzbb.supabase.co/rest/v1/elevator_status?id=eq.1"
 #define ELEVATOR_ID 1
