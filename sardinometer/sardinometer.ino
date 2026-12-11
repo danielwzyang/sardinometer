@@ -32,7 +32,6 @@ bool grid[TOF_RES] = {0};
 
 unsigned long prev_millis_bmp = 0;
 unsigned long prev_millis_tof = 0;
-unsigned long prev_millis_sb = 0;
 
 void setup() {
   Serial.begin(115200);
@@ -90,7 +89,14 @@ void setup() {
 
   prev_millis_bmp = millis();
   prev_millis_tof = millis();
-  prev_millis_sb = millis();
+  
+  // repeating task to update supabase
+  // 16 * 1024 = 16 kib reserved
+  // first NULL is value passed to uploadTask(void* arg); we dont use arg
+  // 1 is priority, loop() is also priority 1
+  // second NULL is handler we don't need
+  // 0 is running task on core 0; loop() is core 1
+  xTaskCreatePinnedToCore(uploadTask, "uploadTask", 16 * 1024, NULL, 1, NULL, 0);
 }
 
 void add_sample(float pressure) {
@@ -177,10 +183,10 @@ void updateSupabase() {
   String body;
   serializeJson(payload, body);
   
-  WiFiClientSecure client;
+  static WiFiClientSecure client;
+  static HTTPClient http;
   client.setCACert(SUPABASE_ROOT_CA);
-
-  HTTPClient http;
+  http.setReuse(true)
   
   if (!http.begin(client, SUPABASE_URL)) {
     Serial.println("HTTPClient begin() failed");
@@ -200,6 +206,15 @@ void updateSupabase() {
   }
   
   http.end();
+}
+
+// freertos is the os that runs on the esp
+// signature requires void* arg even though we aren't using it
+void uploadTask(void* arg) {
+  while (true) {
+    updateSupabase();
+    vTaskDelay(pdMS_TO_TICKS(UPDATE_MS)); // only pause this task so other tasks can run e.g. barometer, tof
+  }
 }
 
 void loop() {
@@ -256,10 +271,5 @@ void loop() {
   if (cur_millis - prev_millis_tof >= TOF_MS && getTOFData()) {
     prev_millis_tof += TOF_MS;
     if (VERBOSE) printTOFData();
-  }
-
-  if (cur_millis - prev_millis_sb >= UPDATE_MS) {
-    prev_millis_sb += UPDATE_MS;
-    updateSupabase();
   }
 }
