@@ -125,8 +125,15 @@ bool getTOFData() {
   if (tof.isDataReady()) {
     tof.getRangingData(&tofData);
 
-    for (int i = 0; i < TOF_RES; i++)
-      grid[i] = tofData.distance_mm[i] < MAX_DISTANCE_MM;
+    for (int i = 0; i < TOF_RES; i++) {
+      // each reading has a status code reporting info like confidence level
+      // 5 is best, 9 is okay
+      bool confident = tofData.target_status[i] == 5 || tofData.target_status[i] == 9;
+      // nb_target_detected is 0 if no light bounced back
+      bool detected = tofData.nb_target_detected[i] > 0;
+      bool valid = confident && detected && tofData.distance_mm[i] > 0;
+      grid[i] = valid && tofData.distance_mm[i] < MAX_DISTANCE_MM;
+    }
 
     return true;
   }
@@ -187,7 +194,6 @@ void updateSupabase() {
 
   if (code > 0) {
     Serial.printf("PATCH code: %d\n", code);
-    Serial.println(http.getString());
   } else {
     Serial.printf("PATCH failed: %s\n", http.errorToString(code).c_str());
   }
@@ -252,7 +258,7 @@ void loop() {
   }
 
   if (cur_millis - prev_millis_sb >= UPDATE_MS) {
-    prev_millis_sb = cur_millis;
+    prev_millis_sb += UPDATE_MS;
     updateSupabase();
   }
 }
