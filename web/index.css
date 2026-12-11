@@ -297,7 +297,7 @@ h1 { font-size: clamp(1.6rem, 7vw, 2rem); }
     font-weight: 700;
 }
 
-/* 8x8 sensor grid */
+/* 4x4 sensor grid */
 .cabin {
     position: relative;
     max-width: 300px;
@@ -307,7 +307,7 @@ h1 { font-size: clamp(1.6rem, 7vw, 2rem); }
 
 .grid {
     display: grid;
-    grid-template: repeat(8, 1fr) / repeat(8, 1fr);
+    grid-template: repeat(4, 1fr) / repeat(4, 1fr);
     gap: 4px;
     aspect-ratio: 1;
 }

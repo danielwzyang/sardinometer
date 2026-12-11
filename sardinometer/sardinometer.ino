@@ -28,7 +28,7 @@ unsigned int samples_taken = 0;
 
 int floor_index = UNDEFINED_FLOOR_INDEX;
 int direction = 0;
-bool grid[64] = {0};
+bool grid[TOF_RES] = {0};
 
 unsigned long prev_millis_bmp = 0;
 unsigned long prev_millis_tof = 0;
@@ -56,6 +56,7 @@ void setup() {
 
   tof.setResolution(TOF_RES);
   tof.setRangingFrequency(TOF_FREQ);
+  tof.setRangingMode(SF_VL53L5CX_RANGING_MODE::CONTINUOUS);
   tof.startRanging();
 
   Serial.println("ToF setup complete");

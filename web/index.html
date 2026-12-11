@@ -58,14 +58,14 @@
             <details class="legend-box">
                 <summary>% info</summary>
                 <ul id="level-list"></ul>
-                <p>based on how many of sir dean’s 64 floor zones detect something over 3 ft tall.</p>
+                <p>based on how many of sir dean’s 16 floor zones detect something over 3 ft tall.</p>
             </details>
         </section>
 
         <section class="card">
             <div class="meta">
                 <h2>floor map</h2>
-                <span class="updated"><strong id="zones">–</strong> / 64 zones</span>
+                <span class="updated"><strong id="zones">–</strong> / 16 zones</span>
             </div>
 
             <div class="cabin">
@@ -91,7 +91,7 @@
                 </div>
                 <div class="spec">
                     <strong>light</strong>
-                    <p>a infrared tof sensor measures the distance to the floor in 64 zones. a zone containing anything above 3 feet tall will be marked as occupied.</p>
+                    <p>a infrared tof sensor measures the distance to the floor in 16 zones. a zone containing anything above 3 feet tall will be marked as occupied.</p>
                 </div>
                 <div class="spec">
                     <strong>pressure</strong>
@@ -144,7 +144,7 @@
             `<div class="fish" style="--tilt:${((Math.sin(i * 12.99) * 43758.5) % 1).toFixed(2)}"><img src="images/sardine.svg" alt=""></div>`
         ).join("")
         $("level-list").innerHTML = LEVELS.map(({ word, range }) => `<li><span>${word}</span><span>${range}</span></li>`).join("")
-        $("grid").innerHTML = '<div class="cell"></div>'.repeat(64)
+        $("grid").innerHTML = '<div class="cell"></div>'.repeat(16)
 
         function render(data) {
             const time = Date.parse(data.updated_at) || Date.now()

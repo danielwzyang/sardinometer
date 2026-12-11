@@ -7,7 +7,7 @@
 
 #define BMP_FREQ 5
 #define BMP_MS (1000 / BMP_FREQ)
-#define TOF_FREQ 1
+#define TOF_FREQ 3
 #define TOF_MS (1000 / TOF_FREQ)
 
 #define FLOORS 11

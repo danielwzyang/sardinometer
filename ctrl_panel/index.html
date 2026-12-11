@@ -64,17 +64,17 @@
         const get = (id) => document.getElementById(id)
 
         const grid = get("grid")
-        for (let i = 0; i < 8; i++)
-            grid.innerHTML += '<input type="checkbox">'.repeat(8) + "<br>"
+        for (let i = 0; i < 4; i++)
+            grid.innerHTML += '<input type="checkbox">'.repeat(4) + "<br>"
 
         const boxes = [...grid.querySelectorAll("input")]
 
         function set_pct(val) {
-            const target = Math.round((val / 100) * 64)
+            const target = Math.round((val / 100) * 16)
             for (const box of boxes) box.checked = false
             for (let i = 0; i < target; i++) {
-                let r = Math.floor(Math.random() * 64)
-                while (boxes[r].checked) r = Math.floor(Math.random() * 64)
+                let r = Math.floor(Math.random() * 16)
+                while (boxes[r].checked) r = Math.floor(Math.random() * 16)
                 boxes[r].checked = true
             }
             get("pct-val").textContent = val + "%"
@@ -82,7 +82,7 @@
 
         function sync() {
             const filled = boxes.filter((e) => e.checked).length
-            const pct = Math.round((filled / 64) * 100)
+            const pct = Math.round((filled / 16) * 100)
             get("pct").value = pct
             get("pct-val").textContent = pct + "%"
         }
@@ -118,7 +118,7 @@
                 floor: Number(get("floor").value),
                 direction: Number(get("direction").value),
                 grid: zones,
-                congestion: Math.round((filled / 64) * 100),
+                congestion: Math.round((filled / 16) * 100),
             })
         }
     </script>
