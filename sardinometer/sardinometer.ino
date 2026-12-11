@@ -19,7 +19,7 @@ Adafruit_BMP5xx barometer;
 float heights[FLOORS] = {0.00, 4.10, 8.87, 12.54, 15.44, 19.92, 24.32, 28.66, 32.48, 36.57, 41.00};
 int floor_numbers[FLOORS] = {-2, -1, 1, 2, 3, 4, 5, 6, 7, 8, 9};
 
-int base_floor_index = 3; // esp starts up on second floor
+int base_floor_index = 2; // esp starts up on ground floor
 float base_pressure = 0;
 
 float history[HISTORY_SIZE] = {0}; // ring buffer
@@ -186,7 +186,7 @@ void updateSupabase() {
   static WiFiClientSecure client;
   static HTTPClient http;
   client.setCACert(SUPABASE_ROOT_CA);
-  http.setReuse(true)
+  http.setReuse(true);
   
   if (!http.begin(client, SUPABASE_URL)) {
     Serial.println("HTTPClient begin() failed");
