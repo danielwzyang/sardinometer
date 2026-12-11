@@ -3,7 +3,7 @@
 #define SDA_PIN 8 // blue wire (data)
 #define SCL_PIN 9 // yellow wire (clock)
 
-#define TOF_RES 64
+#define TOF_RES 16
 
 #define BMP_FREQ 5
 #define BMP_MS (1000 / BMP_FREQ)
